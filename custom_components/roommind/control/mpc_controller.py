@@ -35,6 +35,8 @@ from ..const import (
     DEFAULT_HEAT_SOURCE_AC_MIN_OUTDOOR,
     DEFAULT_OUTDOOR_COOLING_MIN,
     DEFAULT_OUTDOOR_HEATING_MAX,
+    HEAD_OFFSET_MIN_SAMPLES,
+    HEAD_OFFSET_PROBE_K,
     HEATING_BOOST_TARGET,
     HOLD_OVERSHOOT_MARGIN,
     MIN_POWER_FRACTION,
@@ -88,7 +90,7 @@ from ..utils.device_utils import (
     get_valve_off_eids,
     has_reliable_hvac_modes,
 )
-from ..utils.temp_utils import celsius_delta_to_ha, celsius_to_ha_temp
+from ..utils.temp_utils import celsius_delta_to_ha, celsius_to_ha_temp, ha_temp_to_celsius
 from .direct_valve import async_release_valve, async_set_valve, clear_valve_cache, held_off_opening
 from .mpc_optimizer import (
     MPCOptimizer,
@@ -3372,6 +3374,12 @@ class MPCController:
                     continue
                 shift = self._head_offset(eid, "heat")
                 t = min(ac_heat_target, effective_target + self._ac_boost_for(eid))
+                # Probe: while the heat offset isn't learned yet, command above the device's own
+                # reading so the compressor runs and the offset can be learned.
+                if self._head_offset_samples(eid, "heat") < HEAD_OFFSET_MIN_SAMPLES:
+                    probe = self._probe_lift_c(eid)
+                    if probe is not None and probe > t + shift:
+                        shift = probe - t
                 ha_t = self._heating_setpoint_ha(eid, t + shift, effective_target + shift, direct_target)
                 ac_state = self.hass.states.get(eid)
                 ac_modes = _effective_ac_modes(ac_state)
@@ -3860,6 +3868,29 @@ class MPCController:
         ):
             return 0.0
         return self._head_offsets.offset(eid, intent)
+
+    def _head_offset_samples(self, eid: str, intent: str) -> int:
+        """Readings accumulated for an AC's offset in *intent* (MIN_SAMPLES when not applicable)."""
+        if (
+            self._head_offsets is None
+            or not self.has_external_sensor
+            or eid not in self.acs
+            or eid in self._direct_eids
+        ):
+            return HEAD_OFFSET_MIN_SAMPLES
+        return self._head_offsets.samples(eid, intent)
+
+    def _probe_lift_c(self, eid: str) -> float | None:
+        """The AC's own reading plus the probe lift (K), to force a learning run, or None."""
+        st = self.hass.states.get(eid)
+        raw = st.attributes.get("current_temperature") if st else None
+        try:
+            device_temp = ha_temp_to_celsius(self.hass, float(raw)) if raw is not None else None
+        except (TypeError, ValueError):
+            device_temp = None
+        if device_temp is None:
+            return None
+        return device_temp + HEAD_OFFSET_PROBE_K
 
     def _cooling_setpoint_ha(self, eid: str, celsius: float) -> float:
         """HA-unit proportional AC cooling setpoint in the device's frame, within its range."""

@@ -105,6 +105,11 @@ class HeadOffsetTracker:
         limit = self._max.get(entity_id, HEAD_OFFSET_MAX_K)
         return max(-limit, min(applied, limit))
 
+    def samples(self, entity_id: str, intent: str) -> int:
+        """Readings accumulated for ``intent`` (0 when none)."""
+        entry = self._offsets.get(entity_id, {}).get(intent)
+        return int(entry[1]) if entry is not None else 0
+
     def for_room(self, area_id: str) -> RoomHeadOffsets:
         """The offsets of shared devices from the sensor of this room."""
         return RoomHeadOffsets(self, area_id)
@@ -139,7 +144,7 @@ class HeadOffsetTracker:
                     offset, n = float(value[0]), int(value[1])
                 except (TypeError, ValueError, IndexError):
                     continue
-                if abs(offset) <= HEAD_OFFSET_MAX_K:
+                if abs(offset) <= HEAD_OFFSET_SANITY_MAX_K:
                     self._offsets.setdefault(eid, {})[state] = [offset, n]
 
 
@@ -152,3 +157,6 @@ class RoomHeadOffsets:
 
     def offset(self, entity_id: str, intent: str) -> float:
         return self._tracker.offset(shared_offset_key(entity_id, self._area_id), intent)
+
+    def samples(self, entity_id: str, intent: str) -> int:
+        return self._tracker.samples(shared_offset_key(entity_id, self._area_id), intent)
