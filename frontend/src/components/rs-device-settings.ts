@@ -1,4 +1,4 @@
-import { LitElement, html, nothing } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import type { DeviceConfig, DeviceType, HomeAssistant } from "../types";
 import { localize } from "../utils/localize";
@@ -107,7 +107,19 @@ export class RsDeviceSettings extends LitElement {
   };
   @property({ attribute: false }) public headOffsets?: Record<string, { offset: number; samples: number }>;
 
-  static styles = [tokens, inputStyles, formStyles];
+  static styles = [
+    tokens,
+    inputStyles,
+    formStyles,
+    css`
+      .head-offsets-note {
+        margin: 0;
+        font-size: 11px;
+        line-height: 1.4;
+        color: var(--secondary-text-color);
+      }
+    `,
+  ];
 
   render() {
     const { device } = this;
@@ -758,7 +770,7 @@ export class RsDeviceSettings extends LitElement {
       parts.push(`${label}: ${value} (${data.samples})`);
     }
     if (parts.length === 0) return nothing;
-    return html`<p class="note">${localize("devices.head_offset_learned", l)}: ${parts.join(" · ")}</p>`;
+    return html`<p class="head-offsets-note">${localize("devices.head_offset_learned", l)}: ${parts.join(" · ")}</p>`;
   }
 
   /** Global fan mode as shown in the inherit option ("" means keep current). */
