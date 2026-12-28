@@ -1,0 +1,76 @@
+name: Sync upstream release
+
+on:
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/heat-source-scheduler
+          fetch-depth: 0
+
+      - name: Add upstream and fetch tags
+        run: |
+          git remote add upstream https://github.com/snazzybean/roommind.git || true
+          git fetch upstream --tags --prune
+
+      - name: Detect new upstream release
+        id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          LATEST=$(gh api repos/snazzybean/roommind/releases/latest --jq .tag_name)
+          echo "latest upstream release: ${LATEST}"
+          VER="${LATEST#v}.1"
+          if git rev-parse -q --verify "refs/tags/v${VER}" >/dev/null 2>&1; then
+            echo "Already synced (${VER}); nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "New release to sync: ${LATEST} -> ${VER}"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "tag=v${VER}" >> "$GITHUB_OUTPUT"
+            echo "version=${VER}" >> "$GITHUB_OUTPUT"
+            echo "upstream=${LATEST}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Rebase fork onto new release
+        if: steps.detect.outputs.skip != 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rebase -X theirs "${{ steps.detect.outputs.upstream }}"
+
+      - name: Set fork version
+        if: steps.detect.outputs.skip != 'true'
+        run: |
+          V="${{ steps.detect.outputs.version }}"
+          sed -i "s/^VERSION = .*/VERSION = \"$V\"/" custom_components/roommind/const.py
+          sed -i "s/\"version\": .*/\"version\": \"$V\"/" custom_components/roommind/manifest.json
+          git add custom_components/roommind/const.py custom_components/roommind/manifest.json
+          git commit -m "chore: sync to upstream ${{ steps.detect.outputs.upstream }} (custom build 1)"
+
+      - name: Push, tag and publish release
+        if: steps.detect.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git push origin feature/heat-source-scheduler
+          git tag "${{ steps.detect.outputs.tag }}"
+          git push origin "${{ steps.detect.outputs.tag }}"
+          gh release create "${{ steps.detect.outputs.tag }}" \
+            --repo "${{ github.repository }}" \
+            --title "${{ steps.detect.outputs.version }} (upstream ${{ steps.detect.outputs.upstream }} + fork)" \
+            --generate-notes
