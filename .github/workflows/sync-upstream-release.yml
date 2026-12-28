@@ -16,10 +16,10 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout fork feature branch
+      - name: Checkout fork branch
         uses: actions/checkout@v4
         with:
-          ref: feature/heat-source-scheduler
+          ref: fork
           fetch-depth: 0
 
       - name: Add upstream and fetch tags
@@ -67,7 +67,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git push origin feature/heat-source-scheduler
+          git push origin fork
           git tag "${{ steps.detect.outputs.tag }}"
           git push origin "${{ steps.detect.outputs.tag }}"
           gh release create "${{ steps.detect.outputs.tag }}" \
