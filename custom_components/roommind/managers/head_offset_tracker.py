@@ -84,7 +84,7 @@ class HeadOffsetTracker:
 
     def set_max(self, entity_id: str, value: float | None) -> None:
         """Set or clear a per-device maximum applied offset (K)."""
-        if value:
+        if value is not None:
             self._max[entity_id] = float(value)
         else:
             self._max.pop(entity_id, None)
@@ -102,7 +102,8 @@ class HeadOffsetTracker:
             applied = round(entry[0] / HEAD_OFFSET_GRID_K) * HEAD_OFFSET_GRID_K + 0.0
             self._applied[key] = applied
         # Clamp the applied offset to the per-device maximum (default HEAD_OFFSET_MAX_K).
-        limit = self._max.get(entity_id, HEAD_OFFSET_MAX_K)
+        # A shared device is keyed "entity@area" here, but the manual max is per device.
+        limit = self._max.get(entity_id.split("@", 1)[0], HEAD_OFFSET_MAX_K)
         return max(-limit, min(applied, limit))
 
     def samples(self, entity_id: str, intent: str) -> int:
@@ -123,6 +124,10 @@ class HeadOffsetTracker:
             del self._state_since[eid]
         for key in [key for key in self._applied if key[0] not in known_eids]:
             del self._applied[key]
+        # Manual maxima are keyed by the base entity id (shared devices add an @area suffix).
+        known_base = {eid.split("@", 1)[0] for eid in known_eids}
+        for eid in [eid for eid in self._max if eid not in known_base]:
+            del self._max[eid]
         if stale:
             self.dirty = True
 

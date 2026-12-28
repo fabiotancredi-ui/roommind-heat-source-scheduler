@@ -414,9 +414,11 @@ def _head_offsets_live(coordinator: RoomMindCoordinator | None, room_config: dic
     if coordinator is None or coordinator._head_offsets is None:
         return {}
     state = coordinator._head_offsets.get_state()
+    area_id = room_config.get("area_id", "")
     result: dict = {}
     for eid in get_ac_eids(room_config.get("devices", [])):
-        entry = state.get(eid, {})
+        # A shared device is stored under "entity@area", a single-room one under the bare id.
+        entry = state.get(eid, {}) or state.get(f"{eid}@{area_id}", {})
         if entry:
             result[eid] = {
                 intent: {"offset": round(float(offset), 1), "samples": int(n)}

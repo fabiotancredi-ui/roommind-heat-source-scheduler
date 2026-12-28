@@ -3374,13 +3374,20 @@ class MPCController:
                     continue
                 shift = self._head_offset(eid, "heat")
                 t = min(ac_heat_target, effective_target + self._ac_boost_for(eid))
+                setpoint_c = t + shift
                 # Probe: while the heat offset isn't learned yet, command above the device's own
-                # reading so the compressor runs and the offset can be learned.
-                if self._head_offset_samples(eid, "heat") < HEAD_OFFSET_MIN_SAMPLES:
+                # reading so the compressor runs and the offset can be learned. Bounded by the
+                # boost cap (respects max_boost) and gated on the room still being below target.
+                if (
+                    self._head_offset_samples(eid, "heat") < HEAD_OFFSET_MIN_SAMPLES
+                    and current_temp is not None
+                    and current_temp < effective_target
+                ):
                     probe = self._probe_lift_c(eid)
-                    if probe is not None and probe > t + shift:
-                        shift = probe - t
-                ha_t = self._heating_setpoint_ha(eid, t + shift, effective_target + shift, direct_target)
+                    if probe is not None:
+                        cap = effective_target + self._ac_boost_for(eid)
+                        setpoint_c = max(setpoint_c, min(probe, cap))
+                ha_t = self._heating_setpoint_ha(eid, setpoint_c, effective_target + shift, direct_target)
                 ac_state = self.hass.states.get(eid)
                 ac_modes = _effective_ac_modes(ac_state)
                 if "heat" in ac_modes:
@@ -3885,7 +3892,7 @@ class MPCController:
         st = self.hass.states.get(eid)
         raw = st.attributes.get("current_temperature") if st else None
         try:
-            device_temp = ha_temp_to_celsius(self.hass, float(raw)) if raw is not None else None
+            device_temp = ha_temp_to_celsius(self.hass, float(raw), entity_id=eid) if raw is not None else None
         except (TypeError, ValueError):
             device_temp = None
         if device_temp is None:

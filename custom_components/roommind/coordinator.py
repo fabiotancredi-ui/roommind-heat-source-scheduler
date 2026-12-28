@@ -3444,7 +3444,7 @@ class RoomMindCoordinator(DataUpdateCoordinator):
                 continue
             raw = state.attributes.get("current_temperature")
             try:
-                device_temp = ha_temp_to_celsius(self.hass, float(raw)) if raw is not None else None
+                device_temp = ha_temp_to_celsius(self.hass, float(raw), entity_id=device_eid) if raw is not None else None
             except (TypeError, ValueError):
                 device_temp = None
             # Determine the action to observe. Integrations like ConnectLife report
@@ -3455,21 +3455,33 @@ class RoomMindCoordinator(DataUpdateCoordinator):
                 if state.state in _HEAD_OFFSET_HVAC_MODES:
                     # Compare against the target RoomMind actually sent, not the device's own attribute.
                     commanded = self.device_setpoints.last_commanded(device_eid)
+                    raw_target = state.attributes.get("temperature")
+                    # A commanded setpoint the device no longer shows was changed manually:
+                    # prefer the device's own setpoint then.
+                    if commanded is not None and raw_target is not None:
+                        try:
+                            if abs(float(commanded) - float(raw_target)) > 0.6:
+                                commanded = None
+                        except (TypeError, ValueError):
+                            commanded = None
                     if commanded is not None:
                         try:
-                            target = ha_temp_to_celsius(self.hass, float(commanded))
+                            target = ha_temp_to_celsius(self.hass, float(commanded), entity_id=device_eid)
                         except (TypeError, ValueError):
                             target = None
                     else:
-                        raw_target = state.attributes.get("temperature")
                         try:
-                            target = ha_temp_to_celsius(self.hass, float(raw_target)) if raw_target is not None else None
+                            target = (
+                                ha_temp_to_celsius(self.hass, float(raw_target), entity_id=device_eid)
+                                if raw_target is not None
+                                else None
+                            )
                         except (TypeError, ValueError):
                             target = None
                     if target is not None:
                         if state.state in ("heat", "heat_cool", "auto") and device_temp < target - 0.3:
                             action = "heating"
-                        elif state.state == "cool" and device_temp > target + 0.3:
+                        elif state.state in ("cool", "heat_cool", "auto") and device_temp > target + 0.3:
                             action = "cooling"
                         else:
                             action = "idle"
