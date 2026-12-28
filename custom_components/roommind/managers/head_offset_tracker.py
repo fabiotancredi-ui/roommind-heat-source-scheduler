@@ -24,6 +24,7 @@ from ..const import (
     HEAD_OFFSET_HYSTERESIS_K,
     HEAD_OFFSET_MAX_K,
     HEAD_OFFSET_MIN_SAMPLES,
+    HEAD_OFFSET_SANITY_MAX_K,
     HEAD_OFFSET_SETTLE_S,
 )
 
@@ -47,8 +48,8 @@ class HeadOffsetTracker:
         self._state_since: dict[str, tuple[str, float]] = {}
         # {(entity_id, intent): offset on the HEAD_OFFSET_GRID_K grid handed out last}
         self._applied: dict[tuple[str, str], float] = {}
-        # {entity_id: manual override (K), set from device config}
-        self._manual: dict[str, float] = {}
+        # {entity_id: maximum applied offset (K), from device config}
+        self._max: dict[str, float] = {}
         self.dirty = False
 
     def observe(
@@ -71,7 +72,7 @@ class HeadOffsetTracker:
         if now - since[1] < HEAD_OFFSET_SETTLE_S:
             return
         delta = device_temp - room_temp
-        if abs(delta) > HEAD_OFFSET_MAX_K:
+        if abs(delta) > HEAD_OFFSET_SANITY_MAX_K:
             return
         entry = self._offsets.setdefault(entity_id, {}).get(state)
         if entry is None:
@@ -81,18 +82,15 @@ class HeadOffsetTracker:
             entry[1] += 1
         self.dirty = True
 
-    def set_manual(self, entity_id: str, value: float | None) -> None:
-        """Set or clear a per-device manual offset override (K)."""
+    def set_max(self, entity_id: str, value: float | None) -> None:
+        """Set or clear a per-device maximum applied offset (K)."""
         if value:
-            self._manual[entity_id] = float(value)
+            self._max[entity_id] = float(value)
         else:
-            self._manual.pop(entity_id, None)
+            self._max.pop(entity_id, None)
 
     def offset(self, entity_id: str, intent: str) -> float:
         """Learned offset (K) for ``intent`` ("heat"/"cool"/"idle"), 0.0 until enough readings."""
-        manual = self._manual.get(entity_id)
-        if manual is not None:
-            return manual
         entry = self._offsets.get(entity_id, {}).get(intent)
         if entry is None or entry[1] < HEAD_OFFSET_MIN_SAMPLES:
             return 0.0
@@ -103,7 +101,9 @@ class HeadOffsetTracker:
         if applied is None or abs(entry[0] - applied) > HEAD_OFFSET_HYSTERESIS_K:
             applied = round(entry[0] / HEAD_OFFSET_GRID_K) * HEAD_OFFSET_GRID_K + 0.0
             self._applied[key] = applied
-        return applied
+        # Clamp the applied offset to the per-device maximum (default HEAD_OFFSET_MAX_K).
+        limit = self._max.get(entity_id, HEAD_OFFSET_MAX_K)
+        return max(-limit, min(applied, limit))
 
     def for_room(self, area_id: str) -> RoomHeadOffsets:
         """The offsets of shared devices from the sensor of this room."""

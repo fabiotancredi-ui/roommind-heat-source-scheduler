@@ -309,7 +309,7 @@ _DEVICE_DEFAULTS = {
     "idle_fan_mode": DEFAULT_IDLE_FAN_MODE,
     "setpoint_mode": "proportional",
     "setpoint_offset": 0.0,
-    "head_offset_override": None,
+    "head_offset_max": None,
     "coil_dry": "inherit",
     "coil_dry_minutes": 0,
     "coil_dry_mode": "",

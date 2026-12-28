@@ -3432,10 +3432,10 @@ class RoomMindCoordinator(DataUpdateCoordinator):
     ) -> None:
         """Feed each AC's own reading against a fresh room reading into the offset tracker."""
         now = time.time()
-        # Sync per-device manual head-offset overrides from the room config.
-        overrides = {d.get("entity_id"): d.get("head_offset_override") for d in room.get("devices", [])}
+        # Sync per-device maximum applied head-offset from the room config.
+        maxima = {d.get("entity_id"): d.get("head_offset_max") for d in room.get("devices", [])}
         for device_eid in get_ac_eids(room.get("devices", [])):
-            self._head_offsets.set_manual(device_eid, overrides.get(device_eid))
+            self._head_offsets.set_max(device_eid, maxima.get(device_eid))
         for device_eid in get_ac_eids(room.get("devices", [])):
             state = self.hass.states.get(device_eid)
             eid = shared_offset_key(device_eid, room["area_id"]) if device_eid in shared_eids else device_eid

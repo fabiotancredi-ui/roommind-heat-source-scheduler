@@ -181,6 +181,8 @@
   "devices.setpoint_mode_direct": "Bezpośredni",
   "devices.setpoint_offset": "Korekta temperatury zadanej",
   "devices.max_boost": "Maks. boost",
+  "devices.head_offset_max": "Maks. offset głowicy",
+  "devices.head_offset_max_info": "Górna granica dla wyuczonej różnicy między czujnikiem tego urządzenia a czujnikiem pomieszczenia. Puste = domyślne.",
   "devices.coil_dry_on": "Zawsze włączone",
   "devices.coil_dry_off": "Zawsze wyłączone",
   "devices.coil_dry_minutes": "Czas suszenia",

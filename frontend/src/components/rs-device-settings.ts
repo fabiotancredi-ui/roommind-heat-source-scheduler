@@ -254,6 +254,18 @@ export class RsDeviceSettings extends LitElement {
                 .max=${MAX_BOOST_MAX}
                 @value-changed=${(e: CustomEvent<{ value: number | null }>) =>
                   this._onMaxBoostChange(e.detail.value)}
+              ></rs-number-field><rs-number-field
+                .hass=${this.hass}
+                kind="temperature-delta"
+                allow-empty
+                .label=${localize("devices.head_offset_max", l)}
+                .info=${localize("devices.head_offset_max_info", l)}
+                .value=${device.head_offset_max ?? null}
+                .min=${0}
+                .max=${20}
+                .step=${0.5}
+                @value-changed=${(e: CustomEvent<{ value: number | null }>) =>
+                  this._onHeadOffsetMaxChange(e.detail.value)}
               ></rs-number-field>`
             : nothing
       }
@@ -721,6 +733,10 @@ export class RsDeviceSettings extends LitElement {
 
   private _onMaxBoostChange(value: number | null): void {
     this._patch({ max_boost: clamped(value, MAX_BOOST_MIN, MAX_BOOST_MAX) });
+  }
+
+  private _onHeadOffsetMaxChange(value: number | null): void {
+    this._patch({ head_offset_max: value ?? undefined });
   }
 
   /** Global fan mode as shown in the inherit option ("" means keep current). */

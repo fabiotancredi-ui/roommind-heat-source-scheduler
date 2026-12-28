@@ -181,6 +181,8 @@
   "devices.setpoint_mode_direct": "Directo",
   "devices.setpoint_offset": "Corrección de consigna",
   "devices.max_boost": "Refuerzo máx.",
+  "devices.head_offset_max": "Offset cabezal máx.",
+  "devices.head_offset_max_info": "Límite superior aplicado a la diferencia aprendida entre el sensor del AC y el de la habitación. Vacío = predeterminado.",
   "devices.coil_dry_on": "Siempre activado",
   "devices.coil_dry_off": "Siempre desactivado",
   "devices.coil_dry_minutes": "Tiempo de secado",

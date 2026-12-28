@@ -612,10 +612,9 @@ _DEVICE_SCHEMA = vol.Schema(
             vol.Optional("setpoint_offset", default=0.0): vol.All(
                 vol.Coerce(float), vol.Range(min=SETPOINT_OFFSET_MIN, max=SETPOINT_OFFSET_MAX)
             ),
-            # Manual head-offset override (K) for an AC whose own sensor reads too far off to
-            # auto-learn (above HEAD_OFFSET_MAX_K). None = auto-learn.
-            vol.Optional("head_offset_override"): vol.Any(
-                None, vol.All(vol.Coerce(float), vol.Range(min=-15.0, max=15.0))
+            # Per-device maximum applied head-offset (K). None = default HEAD_OFFSET_MAX_K.
+            vol.Optional("head_offset_max"): vol.Any(
+                None, vol.All(vol.Coerce(float), vol.Range(min=0.0, max=20.0))
             ),
             # No default: missing or None = no own limit (#601)
             vol.Optional("max_boost"): vol.Any(

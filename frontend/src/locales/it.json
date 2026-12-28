@@ -181,6 +181,8 @@
   "devices.setpoint_mode_direct": "Diretta",
   "devices.setpoint_offset": "Correzione della temperatura",
   "devices.max_boost": "Boost max.",
+  "devices.head_offset_max": "Offset testina max",
+  "devices.head_offset_max_info": "Limite superiore applicato alla differenza appresa tra il sensore dell'AC e quello della stanza. Vuoto = predefinito.",
   "devices.coil_dry_on": "Sempre attiva",
   "devices.coil_dry_off": "Sempre disattivata",
   "devices.coil_dry_minutes": "Durata asciugatura",

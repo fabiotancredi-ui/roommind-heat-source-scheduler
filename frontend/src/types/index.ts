@@ -171,6 +171,7 @@ export interface DeviceConfig {
   setback_auto_off?: boolean; // setback ends in off after an hour without demand, default off (#255)
   setpoint_mode?: "proportional" | "direct"; // default "proportional"
   setpoint_offset?: number; // °C added to the room target in direct mode, default 0
+  head_offset_max?: number | null; // max applied head-offset (K), default HEAD_OFFSET_MAX_K
   setback_offset?: number | null; // °C from the target while idle in setback, unset = 2 (0 for a direct TRV with room sensor)
   max_boost?: number | null; // °C a proportional AC may be set past the target, unset/null = no own limit (#601)
   coil_dry?: "inherit" | "on" | "off"; // default "inherit"

@@ -181,6 +181,8 @@
   "devices.setpoint_mode_direct": "Direct",
   "devices.setpoint_offset": "Correction de consigne",
   "devices.max_boost": "Boost max.",
+  "devices.head_offset_max": "Offset tête max.",
+  "devices.head_offset_max_info": "Limite supérieure appliquée à la différence apprise entre le capteur de cet AC et celui de la pièce. Vide = défaut.",
   "devices.coil_dry_on": "Toujours actif",
   "devices.coil_dry_off": "Toujours désactivé",
   "devices.coil_dry_minutes": "Durée de séchage",
