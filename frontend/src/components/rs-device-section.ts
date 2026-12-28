@@ -682,6 +682,7 @@ export class RsDeviceSection extends LitElement {
         .valveProtectionEnabled=${this.valveProtectionEnabled}
         .valveProtectionExcluded=${this.valveProtectionExclude.has(id)}
         .coilDry=${this.coilDry}
+        .headOffsets=${this.rooms[this.area.area_id]?.live?.head_offsets?.[id]}
         @device-patch=${(e: CustomEvent<Partial<DeviceConfig>>) => this._patchDevice(id, e.detail)}
         @valve-protection-exclude=${(e: CustomEvent<{ excluded: boolean }>) =>
           this.dispatchEvent(

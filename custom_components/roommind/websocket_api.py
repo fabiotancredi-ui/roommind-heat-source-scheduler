@@ -85,6 +85,7 @@ from .utils.device_utils import (
     SETPOINT_OFFSET_MIN,
     VALVE_CLOSING_MODES,
     ValveEntities,
+    get_ac_eids,
     get_device_by_eid,
     get_valve_entities,
 )
@@ -408,6 +409,22 @@ def _validate_no_duplicate_devices(config: dict) -> str | None:
 # ---------------------------------------------------------------------------
 
 
+def _head_offsets_live(coordinator: RoomMindCoordinator | None, room_config: dict) -> dict:
+    """Learned head offsets (heat/cool/idle) per AC of a room, for the device settings note."""
+    if coordinator is None or coordinator._head_offsets is None:
+        return {}
+    state = coordinator._head_offsets.get_state()
+    result: dict = {}
+    for eid in get_ac_eids(room_config.get("devices", [])):
+        entry = state.get(eid, {})
+        if entry:
+            result[eid] = {
+                intent: {"offset": round(float(offset), 1), "samples": int(n)}
+                for intent, (offset, n) in entry.items()
+            }
+    return result
+
+
 @websocket_api.websocket_command({vol.Required("type"): "roommind/rooms/list"})
 @websocket_api.async_response
 async def websocket_list_rooms(
@@ -456,6 +473,7 @@ async def websocket_list_rooms(
             "mode": live.get("mode", "idle"),
             "heating_power": live.get("heating_power", 0),
             "device_setpoint": live.get("device_setpoint"),
+            "head_offsets": _head_offsets_live(coordinator, room_config),
             "window_open": live.get("window_open", False),
             **build_override_live(
                 room_config,

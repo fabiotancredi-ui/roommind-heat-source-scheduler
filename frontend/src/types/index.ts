@@ -53,6 +53,7 @@ export interface RoomLiveData {
   mode: RoomMode;
   heating_power: number; // 0-100
   device_setpoint: number | null; // Device target temp in Full Control mode
+  head_offsets?: Record<string, Record<string, { offset: number; samples: number }>>; // learned AC head offsets per entity
   override_active: boolean;
   override_type: OverrideType | null;
   override_heat: number | null;

@@ -105,6 +105,7 @@ export class RsDeviceSettings extends LitElement {
     mode: "fan_only",
     fanMode: "low",
   };
+  @property({ attribute: false }) public headOffsets?: Record<string, { offset: number; samples: number }>;
 
   static styles = [tokens, inputStyles, formStyles];
 
@@ -266,7 +267,7 @@ export class RsDeviceSettings extends LitElement {
                 .step=${0.5}
                 @value-changed=${(e: CustomEvent<{ value: number | null }>) =>
                   this._onHeadOffsetMaxChange(e.detail.value)}
-              ></rs-number-field>`
+              ></rs-number-field>${this._renderHeadOffsetNote(l)}`
             : nothing
       }
     </div>`;
@@ -737,6 +738,27 @@ export class RsDeviceSettings extends LitElement {
 
   private _onHeadOffsetMaxChange(value: number | null): void {
     this._patch({ head_offset_max: value ?? undefined });
+  }
+
+  private _renderHeadOffsetNote(l: string) {
+    const offs = this.headOffsets;
+    if (!offs) return nothing;
+    const parts: string[] = [];
+    for (const state of ["heat", "cool", "idle"] as const) {
+      const data = offs[state];
+      if (!data || data.samples <= 0) continue;
+      const label =
+        state === "heat"
+          ? localize("devices.head_offset_heat", l)
+          : state === "cool"
+            ? localize("devices.head_offset_cool", l)
+            : localize("devices.head_offset_idle", l);
+      const sign = data.offset > 0 ? "+" : "";
+      const value = `${sign}${formatNumber(data.offset, this.hass)}\u00a0${tempUnit(this.hass)}`;
+      parts.push(`${label}: ${value} (${data.samples})`);
+    }
+    if (parts.length === 0) return nothing;
+    return html`<p class="head-offsets-note">${localize("devices.head_offset_learned", l)}: ${parts.join(" · ")}</p>`;
   }
 
   /** Global fan mode as shown in the inherit option ("" means keep current). */
