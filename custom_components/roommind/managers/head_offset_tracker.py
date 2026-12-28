@@ -47,6 +47,8 @@ class HeadOffsetTracker:
         self._state_since: dict[str, tuple[str, float]] = {}
         # {(entity_id, intent): offset on the HEAD_OFFSET_GRID_K grid handed out last}
         self._applied: dict[tuple[str, str], float] = {}
+        # {entity_id: manual override (K), set from device config}
+        self._manual: dict[str, float] = {}
         self.dirty = False
 
     def observe(
@@ -79,8 +81,18 @@ class HeadOffsetTracker:
             entry[1] += 1
         self.dirty = True
 
+    def set_manual(self, entity_id: str, value: float | None) -> None:
+        """Set or clear a per-device manual offset override (K)."""
+        if value:
+            self._manual[entity_id] = float(value)
+        else:
+            self._manual.pop(entity_id, None)
+
     def offset(self, entity_id: str, intent: str) -> float:
         """Learned offset (K) for ``intent`` ("heat"/"cool"/"idle"), 0.0 until enough readings."""
+        manual = self._manual.get(entity_id)
+        if manual is not None:
+            return manual
         entry = self._offsets.get(entity_id, {}).get(intent)
         if entry is None or entry[1] < HEAD_OFFSET_MIN_SAMPLES:
             return 0.0

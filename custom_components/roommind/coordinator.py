@@ -3432,6 +3432,10 @@ class RoomMindCoordinator(DataUpdateCoordinator):
     ) -> None:
         """Feed each AC's own reading against a fresh room reading into the offset tracker."""
         now = time.time()
+        # Sync per-device manual head-offset overrides from the room config.
+        overrides = {d.get("entity_id"): d.get("head_offset_override") for d in room.get("devices", [])}
+        for device_eid in get_ac_eids(room.get("devices", [])):
+            self._head_offsets.set_manual(device_eid, overrides.get(device_eid))
         for device_eid in get_ac_eids(room.get("devices", [])):
             state = self.hass.states.get(device_eid)
             eid = shared_offset_key(device_eid, room["area_id"]) if device_eid in shared_eids else device_eid
@@ -3443,9 +3447,29 @@ class RoomMindCoordinator(DataUpdateCoordinator):
                 device_temp = ha_temp_to_celsius(self.hass, float(raw)) if raw is not None else None
             except (TypeError, ValueError):
                 device_temp = None
-            # Only a unit that is on: the idle offset is used for the setback, where the unit stays
-            # on, and some integrations stop updating current_temperature while the unit is off
-            action = state.attributes.get("hvac_action") if state.state in _HEAD_OFFSET_HVAC_MODES else None
+            # Determine the action to observe. Integrations like ConnectLife report
+            # hvac_action=None, so infer the state from the device's own reading vs its
+            # setpoint, and treat a stopped (off) unit as idle when its reading is fresh.
+            action = state.attributes.get("hvac_action")
+            if action is None and device_temp is not None and room_temp is not None:
+                if state.state in _HEAD_OFFSET_HVAC_MODES:
+                    target = state.attributes.get("temperature")
+                    try:
+                        target = float(target) if target is not None else None
+                    except (TypeError, ValueError):
+                        target = None
+                    if target is not None:
+                        if state.state in ("heat", "heat_cool", "auto") and device_temp < target - 0.3:
+                            action = "heating"
+                        elif state.state == "cool" and device_temp > target + 0.3:
+                            action = "cooling"
+                        else:
+                            action = "idle"
+                else:
+                    # Off: observe the idle offset only while the reading is still fresh.
+                    age = (now - state.last_updated.timestamp()) if state.last_updated else 1e9
+                    if age <= 900:
+                        action = "idle"
             self._head_offsets.observe(eid, action, device_temp, room_temp, now)
 
     def _read_device_temp(self, room: dict) -> float | None:
