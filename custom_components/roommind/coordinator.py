@@ -35,6 +35,8 @@ from .const import (
     DEFAULT_OUTDOOR_COOLING_MIN,
     DEFAULT_OUTDOOR_HEATING_MAX,
     DOMAIN,
+    HEAD_OFFSET_MIN_SAMPLES,
+    HEAD_OFFSET_STUCK_S,
     HEAT_SOURCE_MODE_AC,
     HEATING_BOOST_TARGET,
     HEATING_SYSTEM_RADIATOR,
@@ -506,6 +508,10 @@ class RoomMindCoordinator(DataUpdateCoordinator):
         self._heat_source_config_warned: set[tuple[str, str]] = set()
         # Track which rooms already have entity platform entities registered
         self._entity_areas: set[str] = set()
+        # ACs that already have a head-offset sensor entity registered
+        self._head_offset_entity_eids: set[str] = set()
+        # ACs stuck in idle (idle offset learned, heat offset not): when first seen
+        self._head_offset_stuck_since: dict[str, float] = {}
         # Min-run enforcement: timestamp when current non-idle mode started
         self._mode_on_since: dict[str, float] = {}
         # When the room last went idle; a setback device stays on for a while after it (#255)
@@ -3492,6 +3498,40 @@ class RoomMindCoordinator(DataUpdateCoordinator):
                         action = "idle"
             self._head_offsets.observe(eid, action, device_temp, room_temp, now)
 
+        # Track ACs stuck in idle: learned the idle offset but not the heat offset.
+        for device_eid in get_ac_eids(room.get("devices", [])):
+            eid = shared_offset_key(device_eid, room["area_id"]) if device_eid in shared_eids else device_eid
+            idle = self._head_offsets.samples(eid, "idle")
+            heat = self._head_offsets.samples(eid, "heat")
+            if idle >= HEAD_OFFSET_MIN_SAMPLES and heat < HEAD_OFFSET_MIN_SAMPLES:
+                self._head_offset_stuck_since.setdefault(device_eid, now)
+            else:
+                self._head_offset_stuck_since.pop(device_eid, None)
+        self._sync_head_offset_stuck_issue()
+
+    def _sync_head_offset_stuck_issue(self) -> None:
+        """Create or clear the 'head offset not learning' repair for stuck ACs."""
+        from homeassistant.helpers import issue_registry as ir
+
+        now = time.time()
+        stuck = [
+            eid for eid, since in self._head_offset_stuck_since.items()
+            if now - since > HEAD_OFFSET_STUCK_S
+        ]
+        if not stuck:
+            ir.async_delete_issue(self.hass, DOMAIN, "head_offset_stuck")
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            "head_offset_stuck",
+            is_fixable=False,
+            is_persistent=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="head_offset_stuck",
+            translation_placeholders={"devices": ", ".join(sorted(stuck))},
+        )
+
     def _read_device_temp(self, room: dict) -> float | None:
         """Read current_temperature from the first thermostat or AC entity."""
         for entity_id in get_all_entity_ids(room.get("devices", [])):
@@ -3992,6 +4032,15 @@ class RoomMindCoordinator(DataUpdateCoordinator):
             entities = _create_room_entities(self, area_id)
             self.async_add_entities(entities)
             self._entity_areas.add(area_id)
+
+        # Head-offset sensors for this room's ACs (created once per device).
+        if hasattr(self, "async_add_entities") and self.async_add_entities:
+            from .sensor import RoomMindHeadOffsetSensor
+
+            for eid in get_ac_eids(room.get("devices", [])):
+                if eid not in self._head_offset_entity_eids:
+                    self.async_add_entities([RoomMindHeadOffsetSensor(self, eid)])
+                    self._head_offset_entity_eids.add(eid)
 
         # Climate entities (override control): always create
         if (

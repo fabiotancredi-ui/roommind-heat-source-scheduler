@@ -25,6 +25,10 @@
     "deprecated_entities": {
       "title": "RoomMind entities to replace",
       "description": "Each room now has one climate entity (`climate.roommind_` plus the room ID) that shows and controls the room: target temperature, comfort/eco presets, mode and what RoomMind is doing right now. The old per-room entities keep working for now but will be removed in a future release. These are still referenced directly by automations or scripts:\n\n{entities}\n\nWhat to use instead:\n- target temperature sensor → the target temperature of the climate entity\n- mode sensor → its `hvac_action`\n- override entity → `climate.set_temperature` or a preset on the climate entity (holds as set for the room under Manual changes, by default until the next schedule change, preset Schedule (`none`) returns to the schedule)\n\nThis notice goes away once nothing uses them any more (checked when Home Assistant starts)."
+    },
+    "head_offset_stuck": {
+      "title": "AC head-offset not learning",
+      "description": "These air conditioners learned their idle sensor offset but never their heating offset, so RoomMind cannot compensate their sensor while heating: {devices}. Their internal sensor probably reads too warm (misplaced or faulty)."
     }
   },
   "entity": {

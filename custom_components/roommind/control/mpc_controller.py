@@ -3442,6 +3442,18 @@ class MPCController:
                     continue
                 direct_t = self._direct_setpoint_ha(eid, direct_target)
                 t = max(ac_cool_target, effective_target - self._ac_boost_for(eid))
+                # Probe: force a brief cooling run while the cool offset isn't learned yet.
+                if self._head_offset_samples(eid, "cool") < HEAD_OFFSET_MIN_SAMPLES:
+                    if current_temp is not None and current_temp > effective_target:
+                        if self._probe_allowed(eid, time.monotonic()):
+                            probe = self._probe_drop_c(eid)
+                            if probe is not None:
+                                floor = effective_target - self._ac_boost_for(eid)
+                                t = min(t, max(probe, floor))
+                    else:
+                        self._probe_finish(eid)
+                else:
+                    self._probe_finish(eid)
                 ha_t = self._past_bound(
                     eid, direct_t if direct_t is not None else self._cooling_setpoint_ha(eid, t), heating=False
                 )
@@ -3890,17 +3902,24 @@ class MPCController:
             return HEAD_OFFSET_MIN_SAMPLES
         return self._head_offsets.samples(eid, intent)
 
-    def _probe_lift_c(self, eid: str) -> float | None:
-        """The AC's own reading plus the probe lift (K), to force a learning run, or None."""
+    def _probe_device_temp_c(self, eid: str) -> float | None:
+        """The AC's own reading in Celsius, or None."""
         st = self.hass.states.get(eid)
         raw = st.attributes.get("current_temperature") if st else None
         try:
-            device_temp = ha_temp_to_celsius(self.hass, float(raw), entity_id=eid) if raw is not None else None
+            return ha_temp_to_celsius(self.hass, float(raw), entity_id=eid) if raw is not None else None
         except (TypeError, ValueError):
-            device_temp = None
-        if device_temp is None:
             return None
-        return device_temp + HEAD_OFFSET_PROBE_K
+
+    def _probe_lift_c(self, eid: str) -> float | None:
+        """The AC's own reading plus the probe lift (K), to force a heating run, or None."""
+        d = self._probe_device_temp_c(eid)
+        return None if d is None else d + HEAD_OFFSET_PROBE_K
+
+    def _probe_drop_c(self, eid: str) -> float | None:
+        """The AC's own reading minus the probe lift (K), to force a cooling run, or None."""
+        d = self._probe_device_temp_c(eid)
+        return None if d is None else d - HEAD_OFFSET_PROBE_K
 
     def _probe_allowed(self, eid: str, now: float) -> bool:
         """True while a learning probe may keep forcing this AC."""
