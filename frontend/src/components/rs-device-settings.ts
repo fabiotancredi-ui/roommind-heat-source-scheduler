@@ -758,7 +758,7 @@ export class RsDeviceSettings extends LitElement {
       parts.push(`${label}: ${value} (${data.samples})`);
     }
     if (parts.length === 0) return nothing;
-    return html`<p class="head-offsets-note">${localize("devices.head_offset_learned", l)}: ${parts.join(" · ")}</p>`;
+    return html`<p class="note">${localize("devices.head_offset_learned", l)}: ${parts.join(" · ")}</p>`;
   }
 
   /** Global fan mode as shown in the inherit option ("" means keep current). */

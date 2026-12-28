@@ -3453,11 +3453,19 @@ class RoomMindCoordinator(DataUpdateCoordinator):
             action = state.attributes.get("hvac_action")
             if action is None and device_temp is not None and room_temp is not None:
                 if state.state in _HEAD_OFFSET_HVAC_MODES:
-                    target = state.attributes.get("temperature")
-                    try:
-                        target = float(target) if target is not None else None
-                    except (TypeError, ValueError):
-                        target = None
+                    # Compare against the target RoomMind actually sent, not the device's own attribute.
+                    commanded = self.device_setpoints.last_commanded(device_eid)
+                    if commanded is not None:
+                        try:
+                            target = ha_temp_to_celsius(self.hass, float(commanded))
+                        except (TypeError, ValueError):
+                            target = None
+                    else:
+                        raw_target = state.attributes.get("temperature")
+                        try:
+                            target = ha_temp_to_celsius(self.hass, float(raw_target)) if raw_target is not None else None
+                        except (TypeError, ValueError):
+                            target = None
                     if target is not None:
                         if state.state in ("heat", "heat_cool", "auto") and device_temp < target - 0.3:
                             action = "heating"

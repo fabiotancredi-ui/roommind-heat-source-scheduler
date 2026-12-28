@@ -405,6 +405,15 @@ class DeviceSetpointTracker:
         rounded = self._rounded.get((entity_id, attr))
         return rounded[1] if rounded is not None and abs(rounded[0] - sent) <= _SAME else None
 
+    def last_commanded(self, entity_id: str) -> float | None:
+        """The most recent temperature RoomMind sent to *entity_id* (pending or echoed), or None."""
+        key = (entity_id, "temperature")
+        sent = self._sent.get(key)
+        if sent:
+            return sent[-1][1]
+        shown = self._shown.get(key)
+        return shown[1] if shown is not None else None
+
     def forget_readings(self, entity_id: str) -> None:
         """Drop the last readings of a device that went unavailable: it may come back with factory values."""
         for attr in SETPOINT_ATTRS:
