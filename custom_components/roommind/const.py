@@ -8,7 +8,7 @@ from homeassistant.const import Platform
 from homeassistant.core import Context, HomeAssistant
 
 DOMAIN = "roommind"
-VERSION = "2.3.0.10"
+VERSION = "2.3.0.11"
 
 # Platforms
 PLATFORMS = [Platform.SENSOR, Platform.SWITCH, Platform.BINARY_SENSOR, Platform.CLIMATE]

@@ -4650,6 +4650,9 @@ class RoomMindCoordinator(DataUpdateCoordinator):
                 continue
             if uid in global_uids:
                 continue
+            # Per-AC head-offset sensors are not per-room: never orphaned.
+            if uid.startswith(f"{DOMAIN}_head_offset_"):
+                continue
 
             # Match uid to an owning room via exact suffix matching (#340).
             parts = uid.removeprefix(f"{DOMAIN}_")
