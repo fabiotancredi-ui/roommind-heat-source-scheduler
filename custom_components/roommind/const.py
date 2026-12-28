@@ -8,7 +8,7 @@ from homeassistant.const import Platform
 from homeassistant.core import Context, HomeAssistant
 
 DOMAIN = "roommind"
-VERSION = "2.3.0.3"
+VERSION = "2.3.0.9"
 
 # Platforms
 PLATFORMS = [Platform.SENSOR, Platform.SWITCH, Platform.BINARY_SENSOR, Platform.CLIMATE]
@@ -245,6 +245,7 @@ HEAD_OFFSET_MIN_SAMPLES = 10  # Readings before the offset is applied to setpoin
 HEAD_OFFSET_MAX_K = 8.0  # Default cap applied to a learned offset (per-device head_offset_max overrides)
 HEAD_OFFSET_SANITY_MAX_K = 20.0  # Learn-time reject: a larger difference is a broken/misplaced sensor, not a bias
 HEAD_OFFSET_PROBE_K = 3.0  # Setpoint lift (°C) above an AC's own reading to force a learning run
+HEAD_OFFSET_PROBE_MAX_S = 900.0  # A learning probe may keep forcing at most this long (s)
 HEAD_OFFSET_GRID_K = 0.5  # Applied offsets are multiples of this; below a quarter of a degree nothing changes
 HEAD_OFFSET_HYSTERESIS_K = 0.375  # The applied offset moves only once the learned one is this far from it
 # One climate device for several rooms (#276), see SharedDeviceArbiter

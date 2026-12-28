@@ -24,6 +24,7 @@ from ..const import (
     HEAD_OFFSET_HYSTERESIS_K,
     HEAD_OFFSET_MAX_K,
     HEAD_OFFSET_MIN_SAMPLES,
+    HEAD_OFFSET_PROBE_MAX_S,
     HEAD_OFFSET_SANITY_MAX_K,
     HEAD_OFFSET_SETTLE_S,
 )
@@ -50,6 +51,8 @@ class HeadOffsetTracker:
         self._applied: dict[tuple[str, str], float] = {}
         # {entity_id: maximum applied offset (K), from device config}
         self._max: dict[str, float] = {}
+        # {entity_id: when a learning probe started}
+        self._probe_since: dict[str, float] = {}
         self.dirty = False
 
     def observe(
@@ -111,6 +114,18 @@ class HeadOffsetTracker:
         entry = self._offsets.get(entity_id, {}).get(intent)
         return int(entry[1]) if entry is not None else 0
 
+    def probe_allowed(self, entity_id: str, now: float) -> bool:
+        """True while a learning probe may keep forcing (bounded in time)."""
+        started = self._probe_since.get(entity_id)
+        if started is None:
+            self._probe_since[entity_id] = now
+            return True
+        return now - started < HEAD_OFFSET_PROBE_MAX_S
+
+    def probe_done(self, entity_id: str) -> None:
+        """Clear the probe timer once the offset is learned or the room reached its target."""
+        self._probe_since.pop(entity_id, None)
+
     def for_room(self, area_id: str) -> RoomHeadOffsets:
         """The offsets of shared devices from the sensor of this room."""
         return RoomHeadOffsets(self, area_id)
@@ -165,3 +180,9 @@ class RoomHeadOffsets:
 
     def samples(self, entity_id: str, intent: str) -> int:
         return self._tracker.samples(shared_offset_key(entity_id, self._area_id), intent)
+
+    def probe_allowed(self, entity_id: str, now: float) -> bool:
+        return self._tracker.probe_allowed(shared_offset_key(entity_id, self._area_id), now)
+
+    def probe_done(self, entity_id: str) -> None:
+        self._tracker.probe_done(shared_offset_key(entity_id, self._area_id))

@@ -3377,16 +3377,19 @@ class MPCController:
                 setpoint_c = t + shift
                 # Probe: while the heat offset isn't learned yet, command above the device's own
                 # reading so the compressor runs and the offset can be learned. Bounded by the
-                # boost cap (respects max_boost) and gated on the room still being below target.
-                if (
-                    self._head_offset_samples(eid, "heat") < HEAD_OFFSET_MIN_SAMPLES
-                    and current_temp is not None
-                    and current_temp < effective_target
-                ):
-                    probe = self._probe_lift_c(eid)
-                    if probe is not None:
-                        cap = effective_target + self._ac_boost_for(eid)
-                        setpoint_c = max(setpoint_c, min(probe, cap))
+                # boost cap (respects max_boost), gated on the room still being below target,
+                # and limited in time (a frozen sensor must not be forced indefinitely).
+                if self._head_offset_samples(eid, "heat") < HEAD_OFFSET_MIN_SAMPLES:
+                    if current_temp is not None and current_temp < effective_target:
+                        if self._probe_allowed(eid, time.monotonic()):
+                            probe = self._probe_lift_c(eid)
+                            if probe is not None:
+                                cap = effective_target + self._ac_boost_for(eid)
+                                setpoint_c = max(setpoint_c, min(probe, cap))
+                    else:
+                        self._probe_finish(eid)
+                else:
+                    self._probe_finish(eid)
                 ha_t = self._heating_setpoint_ha(eid, setpoint_c, effective_target + shift, direct_target)
                 ac_state = self.hass.states.get(eid)
                 ac_modes = _effective_ac_modes(ac_state)
@@ -3898,6 +3901,17 @@ class MPCController:
         if device_temp is None:
             return None
         return device_temp + HEAD_OFFSET_PROBE_K
+
+    def _probe_allowed(self, eid: str, now: float) -> bool:
+        """True while a learning probe may keep forcing this AC."""
+        if self._head_offsets is None:
+            return False
+        return self._head_offsets.probe_allowed(eid, now)
+
+    def _probe_finish(self, eid: str) -> None:
+        """Clear the probe timer once the offset is learned or the room reached its target."""
+        if self._head_offsets is not None:
+            self._head_offsets.probe_done(eid)
 
     def _cooling_setpoint_ha(self, eid: str, celsius: float) -> float:
         """HA-unit proportional AC cooling setpoint in the device's frame, within its range."""
