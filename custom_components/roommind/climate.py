@@ -117,6 +117,13 @@ SET_HEAT_SOURCE_OVERRIDE_SCHEMA: dict[Any, Any] = {
     vol.Optional(ATTR_PERMANENT): cv.boolean,
 }
 
+# Per-AC idle action (off/fan_only/setback): "low" is TRV-only and not offered here.
+SERVICE_SET_IDLE_ACTION = "set_idle_action"
+ATTR_ACTION = "action"
+SET_IDLE_ACTION_SCHEMA: dict[Any, Any] = {
+    vol.Required(ATTR_ACTION): vol.In(["off", "fan_only", "setback"]),
+}
+
 
 def _create_room_climates(
     coordinator: RoomMindCoordinator,
@@ -155,6 +162,11 @@ async def async_setup_entry(
         {},
         _async_handle_clear_heat_source_override,
     )
+    platform.async_register_entity_service(
+        SERVICE_SET_IDLE_ACTION,
+        SET_IDLE_ACTION_SCHEMA,
+        _async_handle_set_idle_action,
+    )
 
 
 async def _async_handle_set_override(entity: ClimateEntity, call: ServiceCall) -> None:
@@ -178,6 +190,13 @@ async def _async_handle_clear_heat_source_override(entity: ClimateEntity, call: 
             f"{entity.entity_id} does not support roommind.{SERVICE_CLEAR_HEAT_SOURCE_OVERRIDE}"
         )
     await entity.async_clear_heat_source_override()
+
+
+async def _async_handle_set_idle_action(entity: ClimateEntity, call: ServiceCall) -> None:
+    """Set the idle_action of a room's AC devices (off/fan_only/setback)."""
+    if not isinstance(entity, RoomMindRoomClimate):
+        raise ServiceValidationError(f"{entity.entity_id} does not support roommind.{SERVICE_SET_IDLE_ACTION}")
+    await entity.async_set_idle_action(str(call.data[ATTR_ACTION]))
 
 
 def _current_band(coordinator: RoomMindCoordinator, area_id: str, room: dict) -> tuple[float | None, float | None]:
@@ -886,6 +905,23 @@ class RoomMindRoomClimate(_RoomPerWrite, CoordinatorEntity, ClimateEntity):
             self._area_id,
             {"heat_source_override": None, "heat_source_override_until": None},
         )
+        self.async_write_ha_state()
+        await self.coordinator.async_request_refresh()
+
+    async def async_set_idle_action(self, action: str) -> None:
+        """Set the idle_action of this room's AC devices (off/fan_only/setback)."""
+        room = self._store().get_room(self._area_id)
+        if not room:
+            return
+        devices = [dict(d) for d in room.get("devices", [])]
+        changed = False
+        for device in devices:
+            if device.get("type") == "ac" and device.get("idle_action") != action:
+                device["idle_action"] = action
+                changed = True
+        if not changed:
+            return
+        await self._store().async_save_room(self._area_id, {"devices": devices})
         self.async_write_ha_state()
         await self.coordinator.async_request_refresh()
 

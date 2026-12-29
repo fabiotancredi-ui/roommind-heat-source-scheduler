@@ -72,6 +72,21 @@ set_heat_source_override:
       selector:
         boolean:
 
+set_idle_action:
+  target:
+    entity:
+      integration: roommind
+      domain: climate
+  fields:
+    action:
+      required: true
+      selector:
+        select:
+          options:
+            - "off"
+            - "fan_only"
+            - "setback"
+
 clear_heat_source_override:
   target:
     entity:
