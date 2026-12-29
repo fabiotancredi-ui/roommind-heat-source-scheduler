@@ -34,11 +34,14 @@ jobs:
         run: |
           LATEST=$(gh api repos/snazzybean/roommind/releases/latest --jq .tag_name)
           echo "latest upstream release: ${LATEST}"
-          VER="${LATEST#v}.1"
-          if git rev-parse -q --verify "refs/tags/v${VER}" >/dev/null 2>&1; then
-            echo "Already synced (${VER}); nothing to do."
+          UPSTREAM="${LATEST#v}"
+          CURRENT=$(sed -nE 's/^VERSION[[:space:]]*=[[:space:]]*"([^"]+)"/\1/p' custom_components/roommind/const.py)
+          CURRENT_UPSTREAM="${CURRENT%.*}"
+          if [ "${CURRENT_UPSTREAM}" = "${UPSTREAM}" ]; then
+            echo "Fork already based on ${UPSTREAM} (current ${CURRENT}); nothing to do."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
+            VER="${UPSTREAM}.1"
             echo "New release to sync: ${LATEST} -> ${VER}"
             echo "skip=false" >> "$GITHUB_OUTPUT"
             echo "tag=v${VER}" >> "$GITHUB_OUTPUT"
