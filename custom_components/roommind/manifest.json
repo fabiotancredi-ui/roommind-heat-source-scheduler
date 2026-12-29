@@ -2,6 +2,7 @@
   "domain": "roommind",
   "name": "RoomMind",
   "after_dependencies": ["automation", "script"],
+  "categories": ["climate"],
   "codeowners": ["@snazzybean"],
   "config_flow": true,
   "dependencies": ["http", "frontend"],
